@@ -26,6 +26,7 @@ import { AttendanceConfirmation } from "./components/AttendanceConfirmation.jsx"
 import { getGuestNameFromSearch } from "./utils/guestName.js";
 
 const weddingDate = new Date("2026-08-26T09:10:00+05:30");
+const millisecondsPerDay = 1000 * 60 * 60 * 24;
 const saveDateVideoUrl = "/Wedding Save the Date Video.mp4";
 const introVideo = "/intro.mp4";
 const SHOW_SEATING_FINDER = false; // Toggle to true to display seating finder buttons and lookup forms
@@ -66,10 +67,31 @@ const seatingDatabase = [
   { name: "Dilhani Senanayake", table: "8", tableName: "Family Friends" },
 ];
 
-function getCountdown() {
-  const distance = Math.max(weddingDate.getTime() - Date.now(), 0);
+function getCountdownPreviewDays() {
+  if (typeof window !== "undefined") {
+    const previewDays = new URLSearchParams(window.location.search).get("countdownPreview");
+    if (/^\d+$/u.test(previewDays ?? "")) {
+      const days = Number(previewDays);
+      if (Number.isSafeInteger(days) && days <= 36500) {
+        return days;
+      }
+    }
+  }
 
-  const daysVal = Math.floor(distance / (1000 * 60 * 60 * 24));
+  return null;
+}
+
+const countdownPreviewDays = getCountdownPreviewDays();
+const countdownTarget = countdownPreviewDays === null
+  ? weddingDate.getTime()
+  : Date.now() + (countdownPreviewDays * millisecondsPerDay);
+
+function getCountdown() {
+  const distance = Math.max(countdownTarget - Date.now(), 0);
+
+  const daysVal = countdownPreviewDays !== null && distance > 0
+    ? Math.ceil(distance / millisecondsPerDay)
+    : Math.floor(distance / millisecondsPerDay);
   const hoursVal = Math.floor((distance / (1000 * 60 * 60)) % 24);
   const minutesVal = Math.floor((distance / (1000 * 60)) % 60);
   const secondsVal = Math.floor((distance / 1000) % 60);
