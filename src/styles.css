@@ -277,6 +277,11 @@ p {
   bottom: calc(82px + env(safe-area-inset-bottom));
 }
 
+.auto-scroll-toggle {
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(142px + env(safe-area-inset-bottom));
+}
+
 .music-toggle.is-playing {
   color: #fff;
   background: var(--champagne);

@@ -153,6 +153,7 @@ function App() {
   const [videoFallback, setVideoFallback] = useState(false);
   const [toast, setToast] = useState("");
   const [musicPlaying, setMusicPlaying] = useState(false);
+  const [autoScrolling, setAutoScrolling] = useState(false);
   const [backToTopVisible, setBackToTopVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [envelopeOpened, setEnvelopeOpened] = useState(false);
@@ -185,13 +186,14 @@ function App() {
   const saveDateVideoRef = useRef(null);
   const heroBackdropRef = useRef(null);
   const toastTimerRef = useRef(null);
+  const autoScrollFrameRef = useRef(null);
 
   const isMobile = typeof window !== "undefined" && window.matchMedia("(max-width: 560px)").matches;
   const petals = useMemo(() => makeFloatingItems(isMobile ? 12 : 22, "petal"), [isMobile]);
   const sparkles = useMemo(() => makeFloatingItems(isMobile ? 14 : 26, "sparkle"), [isMobile]);
   const hearts = useMemo(() => makeFloatingItems(isMobile ? 5 : 9, "heart"), [isMobile]);
 
-  useLucideIcons([musicPlaying, submitting, introClosed, seatingResult, lightboxIndex, isUploadMode, isConfirmationMode]);
+  useLucideIcons([musicPlaying, autoScrolling, submitting, introClosed, seatingResult, lightboxIndex, isUploadMode, isConfirmationMode]);
 
   useEffect(() => {
     // Upload and confirmation modes have no intro, so they should never lock body scroll.
@@ -274,6 +276,66 @@ function App() {
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
   }, [isConfirmationMode]);
+
+  useEffect(() => {
+    if (!autoScrolling || !introClosed || isUploadMode || isConfirmationMode) return undefined;
+
+    const previousScrollBehavior = document.documentElement.style.scrollBehavior;
+    let previousFrameTime = null;
+    document.documentElement.style.scrollBehavior = "auto";
+
+    const scrollFrame = (frameTime) => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      const currentScroll = window.scrollY || document.documentElement.scrollTop;
+
+      if (currentScroll >= maxScroll) {
+        setAutoScrolling(false);
+        return;
+      }
+
+      if (previousFrameTime !== null) {
+        window.scrollBy(0, ((frameTime - previousFrameTime) * 24) / 1000);
+      }
+      previousFrameTime = frameTime;
+      autoScrollFrameRef.current = window.requestAnimationFrame(scrollFrame);
+    };
+
+    autoScrollFrameRef.current = window.requestAnimationFrame(scrollFrame);
+
+    return () => {
+      if (autoScrollFrameRef.current !== null) {
+        window.cancelAnimationFrame(autoScrollFrameRef.current);
+        autoScrollFrameRef.current = null;
+      }
+      document.documentElement.style.scrollBehavior = previousScrollBehavior;
+    };
+  }, [autoScrolling, introClosed, isUploadMode, isConfirmationMode]);
+
+  useEffect(() => {
+    if (!autoScrolling) return undefined;
+
+    const pauseForUserInput = (event) => {
+      if (event.target instanceof Element && event.target.closest(".auto-scroll-toggle")) return;
+      setAutoScrolling(false);
+    };
+    const pauseForScrollKey = (event) => {
+      if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(event.key)) {
+        pauseForUserInput(event);
+      }
+    };
+
+    window.addEventListener("wheel", pauseForUserInput, { passive: true });
+    window.addEventListener("touchstart", pauseForUserInput, { passive: true });
+    window.addEventListener("pointerdown", pauseForUserInput, { passive: true });
+    window.addEventListener("keydown", pauseForScrollKey);
+
+    return () => {
+      window.removeEventListener("wheel", pauseForUserInput);
+      window.removeEventListener("touchstart", pauseForUserInput);
+      window.removeEventListener("pointerdown", pauseForUserInput);
+      window.removeEventListener("keydown", pauseForScrollKey);
+    };
+  }, [autoScrolling]);
 
   useEffect(() => {
     if (isConfirmationMode) return;
@@ -455,6 +517,20 @@ function App() {
             <i data-lucide={musicPlaying ? "volume-2" : "volume-x"} aria-hidden="true"></i>
             <span>Music</span>
           </button>
+
+          {!isUploadMode && introClosed && (
+            <button
+              className={`utility-button auto-scroll-toggle ${autoScrolling ? "is-playing" : ""}`}
+              type="button"
+              onClick={() => setAutoScrolling((current) => !current)}
+              aria-label={autoScrolling ? "Pause slow auto-scroll" : "Start slow auto-scroll"}
+              aria-pressed={autoScrolling}
+              title={autoScrolling ? "Pause slow auto-scroll" : "Start slow auto-scroll"}
+            >
+              <i data-lucide={autoScrolling ? "pause" : "play"} aria-hidden="true"></i>
+              <span>Auto scroll</span>
+            </button>
+          )}
 
           {/* Back to Top */}
           <button className={`utility-button back-to-top ${backToTopVisible ? "is-visible" : ""}`} type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Back to top" title="Back to top">
