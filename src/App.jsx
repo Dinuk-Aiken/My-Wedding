@@ -294,7 +294,7 @@ function App() {
       }
 
       if (previousFrameTime !== null) {
-        window.scrollBy(0, ((frameTime - previousFrameTime) * 40) / 1000);
+        window.scrollBy(0, ((frameTime - previousFrameTime) * 50) / 1000);
       }
       previousFrameTime = frameTime;
       autoScrollFrameRef.current = window.requestAnimationFrame(scrollFrame);
